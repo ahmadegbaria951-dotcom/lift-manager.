@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102a43">
+<title>Lift Manager</title>
+<style>
+:root{--navy:#102a43;--blue:#1769aa;--bg:#f2f6fa;--card:#fff;--text:#172b4d;--muted:#62758a;--line:#dce5ee;--green:#16845b;--orange:#b96b13}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+header{background:linear-gradient(135deg,#102a43,#1769aa);color:#fff;padding:22px 18px 24px;border-radius:0 0 22px 22px}
+header h1{margin:0;font-size:25px}header p{margin:7px 0 0;color:#d9e8f5;font-size:14px}
+main{max-width:720px;margin:auto;padding:15px 14px 36px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:-4px}
+.stat{background:#fff;border-radius:14px;padding:13px 8px;text-align:center;box-shadow:0 3px 12px #102a4310}
+.stat b{display:block;font-size:22px;color:var(--blue)}.stat span{font-size:12px;color:var(--muted)}
+.actions{display:flex;gap:9px;margin:16px 0}
+button,.btn{border:0;border-radius:11px;padding:12px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.primary{background:var(--blue);color:#fff}.secondary{background:#e4edf6;color:var(--navy)}.danger{background:#ffeded;color:#a42c2c}
+.actions button{flex:1}
+.search{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;font-size:15px;background:white;margin-bottom:14px}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:17px 2px 10px}
+.section-title h2{font-size:18px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:11px;box-shadow:0 3px 12px #102a4308}
+.card h3{margin:0 0 6px;font-size:17px}.meta{font-size:13px;color:var(--muted);line-height:1.6}
+.tag{display:inline-block;background:#e8f2fb;color:#175b91;border-radius:20px;padding:4px 9px;font-size:11px;margin:5px 3px 0 0}
+.card-actions{display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}.card-actions button{padding:9px 11px}
+.empty{text-align:center;color:var(--muted);padding:28px 10px;background:#fff;border-radius:15px;border:1px dashed var(--line)}
+dialog{border:0;border-radius:18px;width:min(94%,540px);max-height:88vh;padding:0;box-shadow:0 15px 50px #0004}
+dialog::backdrop{background:#06182bb0}.modal-head{background:var(--navy);color:#fff;padding:16px 18px;font-size:18px;font-weight:bold}
+.modal-body{padding:17px;overflow:auto;max-height:72vh}
+label{display:block;font-size:13px;font-weight:bold;margin:12px 0 6px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;font-size:15px;background:#fff}
+textarea{min-height:75px;resize:vertical}
+.form-actions{display:flex;gap:8px;margin-top:17px}.form-actions button{flex:1}
+.photo-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.photo-grid img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.task{border-top:1px solid var(--line);padding:10px 0}.task:first-child{border-top:0}.task small{color:var(--muted)}
+.muted{color:var(--muted);font-size:12px;margin-top:12px;line-height:1.5}
+.install-hint{background:#e8f2fb;border:1px solid #c9dced;border-radius:13px;padding:12px;margin:14px 0;font-size:13px;line-height:1.6}.install-hint button{margin-top:8px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px}
+</style>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123b5d">
+<meta name="description" content="מערכת לניהול מעליות, חלקים וקריאות לצוות מכני">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+</head>
+<body>
+<header><h1>Lift Manager</h1><p>ניהול מעליות, תקלות וחלקי חילוף — גם ללא אינטרנט</p></header>
+<main>
+ <div class="stats">
+  <div class="stat"><b id="countElev">0</b><span>מעליות</span></div>
+  <div class="stat"><b id="countOpen">0</b><span>משימות פתוחות</span></div>
+  <div class="stat"><b id="countParts">0</b><span>חלקים להזמנה</span></div>
+ </div>
+ <div class="actions"><button class="primary" onclick="openElevator()">＋ הוספת מעלית</button><button class="primary" onclick="openPartPicker()">＋ הוספת חלק להזמנה</button><button class="secondary" onclick="exportBackup()">גיבוי נתונים</button></div>
+ <div class="install-hint">📲 <b>קיצור דרך למסך הבית</b><br>פתח את תפריט הדפדפן (⋮) ובחר „הוספה למסך הבית” או „התקנת אפליקציה”.</div>
+ <input class="search" id="search" placeholder="חיפוש לפי כתובת או מספר מעלית…" oninput="render()">
+ <div class="section-title"><h2>המעליות שלי</h2></div>
+ <div id="list"></div>
+ <div class="section-title"><h2>קריאות לצוות מכני</h2><button class="primary" onclick="openMechanicalCall()">＋ קריאה חדשה</button></div>
+ <div class="meta" style="margin:0 2px 10px">רישום ומעקב אחר קריאות לצוות המכני</div>
+ <div id="mechanicalCallsList"></div>
+ <div class="section-title"><h2>חלקים להזמנה לפי מעלית</h2></div>
+ <div id="partsToOrder"></div>
+ <div class="section-title"><h2>רשימת חלקים כללית</h2><button class="primary" onclick="openGeneralPart()">＋ הוספת חלק</button></div>
+ <div class="meta" style="margin:0 2px 10px">רשימה עצמאית שאינה משויכת למעלית</div>
+ <div id="generalPartsList"></div>
+ <footer>המידע נשמר בדפדפן במכשיר הזה. מומלץ להוריד גיבוי מדי פעם.</footer>
+</main>
+
+<dialog id="elevDialog">
+ <div class="modal-head" id="elevTitle">הוספת מעלית</div>
+ <form class="modal-body" id="elevForm">
+  <input type="hidden" id="elevId">
+  <label>מספר מעלית *</label><input id="elevNumber" required placeholder="לדוגמה: 124">
+  <label>כתובת *</label><input id="elevAddress" required placeholder="רחוב, מספר, עיר">
+  <label>תאריך רישום</label><input id="elevDate" type="date">  <label>שם לקוח / בניין</label><input id="elevClient" placeholder="לא חובה">
+  <label>הערות</label><textarea id="elevNotes" placeholder="פרטים נוספים על המעלית…"></textarea>
+  <label>תמונות</label><input id="elevPhotos" type="file" accept="image/*" multiple>
+  <div class="form-actions"><button class="primary" type="submit">שמירה</button><button class="secondary" type="button" onclick="closeDialog('elevDialog')">ביטול</button></div>
+ </form>
+</dialog>
+
+<dialog id="detailDialog">
+ <div class="modal-head" id="detailTitle">פרטי מעלית</div>
+ <div class="modal-body" id="detailBody"></div>
+</dialog>
+
+<dialog id="taskDialog">
+ <div class="modal-head">הוספת משימה / תקלה</div>
+ <form class="modal-body" id="taskForm">
+  <input type="hidden" id="taskElevId">
+  <label>תיאור העבודה *</label><textarea id="taskText" required placeholder="מה צריך לבצע?"></textarea>
+  <label>תאריך המשימה</label><input id="taskDate" type="date">  <label>סטטוס</label><select id="taskStatus"><option value="פתוחה">פתוחה</option><option value="בטיפול">בטיפול</option><option value="הושלמה">הושלמה</option></select>
+  <label>הערות</label><textarea id="taskNotes"></textarea>
+  <label>תמונות</label><input id="taskPhotos" type="file" accept="image/*" multiple>
+  <div class="form-actions"><button class="primary" type="submit">שמירה</button><button class="secondary" type="button" onclick="closeDialog('taskDialog')">ביטול</button></div>
+ </form>
+</dialog>
+
+<dialog id="mechanicalCallDialog">
+ <div class="modal-head">קריאה חדשה לצוות מכני</div>
+ <form class="modal-body" id="mechanicalCallForm">
+  <label>תיאור הקריאה *</label><textarea id="mechanicalCallText" required placeholder="מה נדרש מהצוות המכני?"></textarea>
+  <label>כתובת / מיקום *</label><input id="mechanicalCallAddress" required placeholder="כתובת הבניין או האתר">
+  <label>מספר מעלית (אם רלוונטי)</label><input id="mechanicalCallElevator" placeholder="מספר מעלית">
+  <label>תאריך הקריאה</label><input id="mechanicalCallDate" type="date">
+  <label>דחיפות</label><select id="mechanicalCallPriority"><option>רגילה</option><option>דחופה</option><option>חירום</option></select>
+  <label>סטטוס</label><select id="mechanicalCallStatus"><option>פתוחה</option><option>בטיפול</option><option>הושלמה</option></select>
+  <label>הערות</label><textarea id="mechanicalCallNotes" placeholder="איש קשר, פרטים נוספים וכו׳"></textarea>
+  <div class="form-actions"><button class="primary" type="submit">שמירת קריאה</button><button class="secondary" type="button" onclick="closeDialog('mechanicalCallDialog')">ביטול</button></div>
+ </form>
+</dialog>
+
+<dialog id="generalPartDialog">
+ <div class="modal-head">הוספת חלק לרשימה הכללית</div>
+ <form class="modal-body" id="generalPartForm">
+  <label>שם החלק *</label><input id="generalPartName" required placeholder="שם החלק">
+  <label>מספר קטלוגי / מק״ט</label><input id="generalPartCatalog" placeholder="מספר קטלוגי">
+  <label>כמות</label><input id="generalPartQty" type="number" min="1" value="1">
+  <label>ספק</label><input id="generalPartSupplier" placeholder="שם הספק">
+  <label>תאריך</label><input id="generalPartDate" type="date">
+  <label>סטטוס</label><select id="generalPartStatus"><option>צריך להזמין</option><option>הוזמן</option><option>הגיע</option><option>הותקן</option></select>
+  <label>תמונה (אפשר לבחור מהגלריה או לצלם)</label><input id="generalPartPhotos" type="file" accept="image/*" multiple>
+  <div id="generalPartPreview" class="photo-grid"></div>
+  <label>הערות / מספר הזמנה</label><textarea id="generalPartNotes"></textarea>
+  <div class="form-actions"><button class="primary" type="submit">שמירה</button><button class="secondary" type="button" onclick="closeDialog('generalPartDialog')">ביטול</button></div>
+ </form>
+</dialog>
+
+<dialog id="partPickerDialog">
+ <div class="modal-head">לאיזו מעלית לשייך את החלק?</div>
+ <div class="modal-body">
+  <label>בחירת מעלית</label>
+  <select id="partPickerElevator"></select>
+  <div class="form-actions">
+   <button class="primary" type="button" onclick="continueAddPart()">המשך להוספת חלק</button>
+   <button class="secondary" type="button" onclick="closeDialog('partPickerDialog')">ביטול</button>
+  </div>
+ </div>
+</dialog>
+
+<dialog id="partDialog">
+ <div class="modal-head">הוספת חלק חילוף</div>
+ <form class="modal-body" id="partForm">
+  <input type="hidden" id="partElevId">
+  <label>שם החלק *</label><input id="partName" required placeholder="שם החלק">
+  <label>מספר קטלוגי / מק״ט</label><input id="partCatalog" placeholder="מספר קטלוגי">
+  <label>כמות</label><input id="partQty" type="number" min="1" value="1">
+  <label>ספק</label><input id="partSupplier" placeholder="שם הספק">
+  <label>תאריך הזמנה / רישום</label><input id="partDate" type="date">
+  <label>סטטוס</label><select id="partStatus"><option>צריך להזמין</option><option>הוזמן</option><option>הגיע</option><option>הותקן</option></select>
+  <label>תמונה של החלק (אפשר לבחור מהגלריה או לצלם)</label><input id="partPhotos" type="file" accept="image/*" multiple>
+  <div id="partPhotoPreview" class="photo-grid"></div>
+  <label>הערות / מספר הזמנה</label><textarea id="partNotes"></textarea>
+  <div class="form-actions"><button class="primary" type="submit">שמירה</button><button class="secondary" type="button" onclick="closeDialog('partDialog')">ביטול</button></div>
+ </form>
+</dialog>
+<script>
+const DB='lift-manager-offline-v1';
+let data=JSON.parse(localStorage.getItem(DB)||'{"elevators":[]}');
+data.elevators=data.elevators||[];
+data.generalParts=data.generalParts||[];
+data.mechanicalCalls=data.mechanicalCalls||[];
+function save(){localStorage.setItem(DB,JSON.stringify(data));render()}
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function today(){return new Date().toLocaleDateString('en-CA')}
+function showDate(value){if(!value)return 'לא צוין';let d=new Date(value+'T00:00:00');return isNaN(d)?'לא צוין':d.toLocaleDateString('he-IL')}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function closeDialog(x){document.getElementById(x).close()}
+function openElevator(eid=null){
+ const e=data.elevators.find(x=>x.id===eid);
+ document.getElementById('elevTitle').textContent=e?'עריכת מעלית':'הוספת מעלית';
+ document.getElementById('elevId').value=e?.id||'';
+ document.getElementById('elevNumber').value=e?.number||'';
+ document.getElementById('elevAddress').value=e?.address||'';
+ document.getElementById('elevClient').value=e?.client||'';
+ document.getElementById('elevDate').value=e?.date||today();
+ document.getElementById('elevNotes').value=e?.notes||'';
+ document.getElementById('elevPhotos').value='';
+ document.getElementById('elevDialog').showModal();
+}
+async function filesToData(files){let out=[];for(const f of files){out.push({name:f.name,data:await new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})})}return out}
+document.getElementById('elevForm').onsubmit=async ev=>{
+ ev.preventDefault();let eid=document.getElementById('elevId').value;
+ let e=data.elevators.find(x=>x.id===eid);
+ if(!e){e={id:id(),tasks:[],parts:[],photos:[]};data.elevators.unshift(e)}
+ Object.assign(e,{number:elevNumber.value.trim(),address:elevAddress.value.trim(),date:elevDate.value||today(),client:elevClient.value.trim(),notes:elevNotes.value.trim()});
+ e.photos=e.photos||[];e.photos.push(...await filesToData(elevPhotos.files));
+ save();closeDialog('elevDialog');
+};
+function openTask(eid){taskElevId.value=eid;taskText.value='';taskNotes.value='';taskStatus.value='פתוחה';taskDate.value=today();taskPhotos.value='';taskDialog.showModal()}
+document.getElementById('taskForm').onsubmit=async ev=>{
+ ev.preventDefault();let e=data.elevators.find(x=>x.id===taskElevId.value);if(!e)return;
+ e.tasks.push({id:id(),text:taskText.value.trim(),date:taskDate.value||today(),status:taskStatus.value,notes:taskNotes.value.trim(),photos:await filesToData(taskPhotos.files)});
+ save();closeDialog('taskDialog');showDetails(e.id);
+};
+function openPartPicker(){
+ const sel=document.getElementById('partPickerElevator');
+ sel.innerHTML='';
+ if(!data.elevators.length){alert('צריך להוסיף מעלית לפני שמוסיפים חלק להזמנה.');return;}
+ data.elevators.forEach(e=>{
+  const opt=document.createElement('option');
+  opt.value=e.id;opt.textContent='מעלית '+(e.number||'')+' — '+(e.address||'');
+  sel.appendChild(opt);
+ });
+ document.getElementById('partPickerDialog').showModal();
+}
+function continueAddPart(){
+ const eid=document.getElementById('partPickerElevator').value;
+ closeDialog('partPickerDialog');
+ openPart(eid);
+}
+function partEl(id){return document.getElementById(id)}
+function openPart(eid){
+ partEl('partElevId').value=eid;
+ partEl('partName').value='';
+ partEl('partCatalog').value='';
+ partEl('partSupplier').value='';
+ partEl('partQty').value=1;
+ partEl('partStatus').value='צריך להזמין';
+ partEl('partDate').value=today();
+ partEl('partNotes').value='';
+ partEl('partPhotos').value='';
+ partEl('partPhotoPreview').innerHTML='';
+ partEl('partDialog').showModal();
+}
+partEl('partPhotos').addEventListener('change',async()=>{
+ try{
+  const imgs=await filesToData(partEl('partPhotos').files);
+  partEl('partPhotoPreview').innerHTML=photoHTML(imgs);
+ }catch(err){alert('לא ניתן לקרוא את התמונה. נסה לבחור תמונה אחרת.');}
+});
+partEl('partForm').addEventListener('submit',async ev=>{
+ ev.preventDefault();
+ const eid=partEl('partElevId').value;
+ let e=data.elevators.find(x=>x.id===eid);
+ if(!e){alert('לא נמצאה המעלית שאליה משייכים את החלק. סגור ופתח שוב את כרטיס המעלית.');return;}
+ const name=partEl('partName').value.trim();
+ if(!name){alert('יש להזין שם חלק.');partEl('partName').focus();return;}
+ try{
+  e.parts=e.parts||[];
+  e.parts.push({
+   id:id(),name,
+   catalog:partEl('partCatalog').value.trim(),
+   supplier:partEl('partSupplier').value.trim(),
+   qty:Number(partEl('partQty').value)||1,
+   date:partEl('partDate').value||today(),
+   status:partEl('partStatus').value,
+   notes:partEl('partNotes').value.trim(),
+   photos:await filesToData(partEl('partPhotos').files)
+  });
+  save();
+  partEl('partDialog').close();
+  showDetails(e.id);
+ }catch(err){
+  alert('שמירת החלק נכשלה. ייתכן שאחסון המכשיר מלא. נסה לשמור בלי תמונה.');
+  console.error(err);
+ }
+});
+function photoHTML(photos){return photos?.length?'<div class="photo-grid">'+photos.map(p=>`<img src="${p.data}" alt="${esc(p.name)}">`).join('')+'</div>':''}
+function showDetails(eid){
+ let e=data.elevators.find(x=>x.id===eid);if(!e)return;
+ detailTitle.textContent='מעלית '+e.number;
+ let tasks=e.tasks||[],parts=e.parts||[];
+ detailBody.innerHTML=`
+ <div class="meta"><b>כתובת:</b> ${esc(e.address)}<br><b>תאריך רישום:</b> ${showDate(e.date)}<br>${e.client?'<b>לקוח:</b> '+esc(e.client)+'<br>':''}${e.notes?'<b>הערות:</b> '+esc(e.notes):''}</div>
+ ${photoHTML(e.photos)}
+ <div class="section-title"><h2>משימות ותקלות</h2><button class="primary" onclick="openTask('${e.id}')">＋ משימה</button></div>
+ ${tasks.length?tasks.map(t=>`<div class="task"><b>${esc(t.text)}</b><div class="meta">תאריך: ${showDate(t.date)}</div><span class="tag">${esc(t.status)}</span>${t.notes?'<div class="meta">'+esc(t.notes)+'</div>':''}${photoHTML(t.photos)}<div class="card-actions"><button class="secondary" onclick="cycleTask('${e.id}','${t.id}')">עדכון סטטוס</button><button class="danger" onclick="deleteTask('${e.id}','${t.id}')">מחיקה</button></div></div>`).join(''):'<div class="meta">אין משימות עדיין.</div>'}
+ <div class="section-title"><h2>חלקי חילוף</h2><button class="primary" onclick="openPart('${e.id}')">＋ חלק</button></div>
+ ${parts.length?parts.map(p=>`<div class="task"><b>${esc(p.name)}</b> · כמות: ${p.qty}<div class="meta">תאריך: ${showDate(p.date)}${p.catalog?' · מק״ט: '+esc(p.catalog):''}${p.supplier?' · ספק: '+esc(p.supplier):''}</div><span class="tag">${esc(p.status)}</span>${p.notes?'<div class="meta">'+esc(p.notes)+'</div>':''}${photoHTML(p.photos)}<div class="card-actions"><button class="secondary" onclick="cyclePart('${e.id}','${p.id}')">עדכון סטטוס</button><button class="danger" onclick="deletePart('${e.id}','${p.id}')">מחיקה</button></div></div>`).join(''):'<div class="meta">אין חלקי חילוף רשומים.</div>'}
+ <div class="form-actions"><button class="secondary" onclick="openElevator('${e.id}')">עריכת פרטים</button><button class="danger" onclick="removeElevator('${e.id}')">מחיקת מעלית</button><button class="secondary" onclick="closeDialog('detailDialog')">סגירה</button></div>`;
+ detailDialog.showModal();
+}
+function cycleTask(eid,tid){let e=data.elevators.find(x=>x.id===eid),t=e.tasks.find(x=>x.id===tid);let a=['פתוחה','בטיפול','הושלמה'];t.status=a[(a.indexOf(t.status)+1)%a.length];save();showDetails(eid)}
+function cyclePart(eid,pid){let e=data.elevators.find(x=>x.id===eid),p=e.parts.find(x=>x.id===pid);let a=['צריך להזמין','הוזמן','הגיע','הותקן'];p.status=a[(a.indexOf(p.status)+1)%a.length];save();showDetails(eid)}
+function deleteTask(eid,tid){let e=data.elevators.find(x=>x.id===eid);e.tasks=e.tasks.filter(x=>x.id!==tid);save();showDetails(eid)}
+function deletePart(eid,pid){let e=data.elevators.find(x=>x.id===eid);e.parts=e.parts.filter(x=>x.id!==pid);save();showDetails(eid)}
+function removeElevator(eid){if(confirm('למחוק את המעלית וכל המידע שלה?')){data.elevators=data.elevators.filter(x=>x.id!==eid);save();closeDialog('detailDialog')}}
+
+function openMechanicalCall(){
+ document.getElementById('mechanicalCallForm').reset();
+ document.getElementById('mechanicalCallDate').value=today();
+ document.getElementById('mechanicalCallDialog').showModal();
+}
+document.getElementById('mechanicalCallForm').addEventListener('submit',ev=>{
+ ev.preventDefault();
+ data.mechanicalCalls=data.mechanicalCalls||[];
+ data.mechanicalCalls.unshift({id:id(),text:mechanicalCallText.value.trim(),address:mechanicalCallAddress.value.trim(),elevator:mechanicalCallElevator.value.trim(),date:mechanicalCallDate.value||today(),priority:mechanicalCallPriority.value,status:mechanicalCallStatus.value,notes:mechanicalCallNotes.value.trim()});
+ save();closeDialog('mechanicalCallDialog');
+});
+function cycleMechanicalCall(cid){
+ const c=(data.mechanicalCalls||[]).find(x=>x.id===cid);if(!c)return;
+ const a=['פתוחה','בטיפול','הושלמה'];c.status=a[(a.indexOf(c.status)+1)%a.length];save();
+}
+function deleteMechanicalCall(cid){
+ if(!confirm('למחוק את הקריאה לצוות המכני?'))return;
+ data.mechanicalCalls=(data.mechanicalCalls||[]).filter(x=>x.id!==cid);save();
+}
+
+function openGeneralPart(){
+ document.getElementById('generalPartForm').reset();
+ document.getElementById('generalPartQty').value=1;
+ document.getElementById('generalPartDate').value=today();
+ document.getElementById('generalPartPreview').innerHTML='';
+ document.getElementById('generalPartDialog').showModal();
+}
+document.getElementById('generalPartPhotos').addEventListener('change',async()=>{
+ try{
+  const imgs=await filesToData(document.getElementById('generalPartPhotos').files);
+  document.getElementById('generalPartPreview').innerHTML=photoHTML(imgs);
+ }catch(err){alert('לא ניתן לקרוא את התמונה שבחרת.');}
+});
+document.getElementById('generalPartForm').addEventListener('submit',async ev=>{
+ ev.preventDefault();
+ const name=document.getElementById('generalPartName').value.trim();
+ if(!name)return;
+ try{
+  data.generalParts=data.generalParts||[];
+  data.generalParts.push({
+   id:id(),name,
+   catalog:document.getElementById('generalPartCatalog').value.trim(),
+   qty:Number(document.getElementById('generalPartQty').value)||1,
+   supplier:document.getElementById('generalPartSupplier').value.trim(),
+   date:document.getElementById('generalPartDate').value||today(),
+   status:document.getElementById('generalPartStatus').value,
+   notes:document.getElementById('generalPartNotes').value.trim(),
+   photos:await filesToData(document.getElementById('generalPartPhotos').files)
+  });
+  save();closeDialog('generalPartDialog');
+ }catch(err){alert('שמירת החלק נכשלה. נסה שוב בלי תמונה.');}
+});
+function cycleGeneralPart(pid){
+ const p=(data.generalParts||[]).find(x=>x.id===pid);if(!p)return;
+ const a=['צריך להזמין','הוזמן','הגיע','הותקן'];p.status=a[(a.indexOf(p.status)+1)%a.length];save();
+}
+function deleteGeneralPart(pid){
+ if(!confirm('למחוק את החלק מהרשימה הכללית?'))return;
+ data.generalParts=(data.generalParts||[]).filter(x=>x.id!==pid);save();
+}
+
+function render(){
+ let q=search.value.trim().toLowerCase(),arr=data.elevators.filter(e=>(e.number+' '+e.address+' '+(e.client||'')).toLowerCase().includes(q));
+ countElev.textContent=data.elevators.length;
+ countOpen.textContent=data.elevators.reduce((n,e)=>n+(e.tasks||[]).filter(t=>t.status!=='הושלמה').length,0);
+ countParts.textContent=data.elevators.reduce((n,e)=>n+(e.parts||[]).filter(p=>p.status==='צריך להזמין').length,0)+(data.generalParts||[]).filter(p=>p.status==='צריך להזמין').length;
+ const calls=data.mechanicalCalls||[];
+ mechanicalCallsList.innerHTML=calls.length?calls.map(c=>`<div class="card"><h3>${esc(c.text)}</h3><div class="meta">${esc(c.address)}${c.elevator?' · מעלית '+esc(c.elevator):''}<br>תאריך: ${showDate(c.date)} · דחיפות: ${esc(c.priority)}</div><span class="tag">${esc(c.status)}</span>${c.notes?'<div class="meta">'+esc(c.notes)+'</div>':''}<div class="card-actions"><button class="secondary" onclick="cycleMechanicalCall('${c.id}')">עדכון סטטוס</button><button class="danger" onclick="deleteMechanicalCall('${c.id}')">מחיקה</button></div></div>`).join(''):'<div class="empty">אין כרגע קריאות לצוות המכני. לחץ על „קריאה חדשה” כדי להוסיף.</div>';
+ const pendingParts=data.elevators.flatMap(e=>(e.parts||[]).filter(p=>p.status==='צריך להזמין').map(p=>({e,p})));
+ partsToOrder.innerHTML=pendingParts.length?pendingParts.map(({e,p})=>`<div class="card"><h3>${esc(p.name)} · כמות: ${p.qty}</h3><div class="meta">מעלית ${esc(e.number)} · ${esc(e.address)}<br>תאריך: ${showDate(p.date)}${p.catalog?' · מק״ט: '+esc(p.catalog):''}${p.supplier?' · ספק: '+esc(p.supplier):''}</div>${p.notes?'<div class="meta">'+esc(p.notes)+'</div>':''}${photoHTML(p.photos)}<div class="card-actions"><button class="primary" onclick="showDetails('${e.id}')">פתיחת כרטיס מעלית</button><button class="secondary" onclick="cyclePart('${e.id}','${p.id}')">סמן כהוזמן</button></div></div>`).join(''):'<div class="empty">אין כרגע חלקים שממתינים להזמנה.</div>';
+ const generalParts=data.generalParts||[];
+ generalPartsList.innerHTML=generalParts.length?generalParts.map(p=>`<div class="card"><h3>${esc(p.name)} · כמות: ${p.qty}</h3><div class="meta">תאריך: ${showDate(p.date)}${p.catalog?' · מק״ט: '+esc(p.catalog):''}${p.supplier?' · ספק: '+esc(p.supplier):''}</div><span class="tag">${esc(p.status)}</span>${p.notes?'<div class="meta">'+esc(p.notes)+'</div>':''}${photoHTML(p.photos)}<div class="card-actions"><button class="secondary" onclick="cycleGeneralPart('${p.id}')">עדכון סטטוס</button><button class="danger" onclick="deleteGeneralPart('${p.id}')">מחיקה</button></div></div>`).join(''):'<div class="empty">הרשימה הכללית עדיין ריקה. לחץ על ״הוספת חלק״ כדי להתחיל.</div>';
+ list.innerHTML=arr.length?arr.map(e=>`<div class="card"><h3>מעלית ${esc(e.number)}</h3><div class="meta">${esc(e.address)}<br>תאריך רישום: ${showDate(e.date)}${e.client?' · '+esc(e.client):''}</div><span class="tag">${(e.tasks||[]).filter(t=>t.status!=='הושלמה').length} משימות פתוחות</span><span class="tag">${(e.parts||[]).filter(p=>p.status!=='הותקן').length} חלקים בתהליך</span>${e.photos?.length?'<span class="tag">📷 '+e.photos.length+' תמונות</span>':''}<div class="card-actions"><button class="primary" onclick="showDetails('${e.id}')">פתיחת כרטיס</button><button class="secondary" onclick="openPart('${e.id}')">＋ הוספת חלק</button><button class="secondary" onclick="openElevator('${e.id}')">עריכה</button></div></div>`).join(''):'<div class="empty">עדיין לא הוספת מעליות.<br>לחץ על "הוספת מעלית" כדי להתחיל.</div>';
+}
+function exportBackup(){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='lift-manager-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);
+}
+render();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
